@@ -1,3 +1,5 @@
+camera.                    u:object_r:camera_prop:s0
+debug.camera.              u:object_r:camera_prop:s0
 dual.camera.cs.br          u:object_r:camera_prop:s0
 persist.camera.            u:object_r:camera_prop:s0
 

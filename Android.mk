@@ -28,6 +28,33 @@ LOCAL_PATH := $(call my-dir)
 
 ifneq ($(filter capricorn gemini lithium natrium scorpio,$(TARGET_DEVICE)),)
 
+include $(CLEAR_VARS)
+LOCAL_MODULE := vendor_bt_firmware_mountpoint
+LOCAL_MODULE_CLASS := ETC
+LOCAL_MODULE_PATH := $(TARGET_OUT_VENDOR)/bt_firmware
+LOCAL_MODULE_STEM := .mountpoint
+LOCAL_SRC_FILES := .mountpoint
+LOCAL_VENDOR_MODULE := true
+include $(BUILD_PREBUILT)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := vendor_dsp_mountpoint
+LOCAL_MODULE_CLASS := ETC
+LOCAL_MODULE_PATH := $(TARGET_OUT_VENDOR)/dsp
+LOCAL_MODULE_STEM := .mountpoint
+LOCAL_SRC_FILES := .mountpoint
+LOCAL_VENDOR_MODULE := true
+include $(BUILD_PREBUILT)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := vendor_firmware_mnt_mountpoint
+LOCAL_MODULE_CLASS := ETC
+LOCAL_MODULE_PATH := $(TARGET_OUT_VENDOR)/firmware_mnt
+LOCAL_MODULE_STEM := .mountpoint
+LOCAL_SRC_FILES := .mountpoint
+LOCAL_VENDOR_MODULE := true
+include $(BUILD_PREBUILT)
+
 include $(call all-makefiles-under,$(LOCAL_PATH))
 
 endif

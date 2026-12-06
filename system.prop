@@ -8,10 +8,19 @@ ro.config.vc_call_vol_steps=7
 
 # Camera
 persist.camera.gyro.disable=0
-persist.camera.imglib.fddsp=1
+persist.camera.imglib.fddsp=0
+persist.camera.HAL3.enabled=1
 
 # Dex2oat
 dalvik.vm.dex2oat64.enabled=true
+
+# Dalvik heap (msm8996 3GB)
+dalvik.vm.heapstartsize=8m
+dalvik.vm.heapgrowthlimit=256m
+dalvik.vm.heapsize=512m
+dalvik.vm.heaptargetutilization=0.75
+dalvik.vm.heapminfree=512k
+dalvik.vm.heapmaxfree=8m
 
 # DRM
 drm.service.enabled=true

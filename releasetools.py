@@ -27,7 +27,10 @@ def IncrementalOTA_Assertions(info):
   return
 
 def AddModemAssertion(info, input_zip):
-  android_info = input_zip.read("OTA/android-info-extra.txt")
+  try:
+    android_info = input_zip.read("OTA/android-info-extra.txt")
+  except KeyError:
+    return
   m = re.search(r'require\s+version-modem\s*=\s*(.+)', android_info.decode('utf-8'))
   if m:
     timestamp, firmware_version = m.group(1).rstrip().split(',')

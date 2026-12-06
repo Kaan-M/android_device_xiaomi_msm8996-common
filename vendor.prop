@@ -15,6 +15,9 @@ vendor.audio.offload.track.enable=true
 vendor.audio.parser.ip.buffer.size=262144
 vendor.audio.safx.pbe.enabled=true
 vendor.audio.tunnel.encode=false
+vendor.audio.offload.pcm.16bit.enable=true
+vendor.audio.offload.pcm.24bit.enable=true
+persist.vendor.audio.hifi=true
 vendor.voice.path.for.pcm.voip=true
 
 # Bluetooth
@@ -37,6 +40,14 @@ bluetooth.profile.pbap.server.enabled?=true
 bluetooth.profile.sap.server.enabled?=true
 qcom.bluetooth.soc=rome
 
+# Camera
+persist.vendor.camera.HAL3.enabled=1
+persist.camera.HAL3.enabled=1
+vendor.camera.aux.packagelist=org.codeaurora.snapcam,com.google.android.apps.googlecamera.fishfood
+
+# Wi-Fi
+wifi.supplicant_scan_interval=180
+
 # CNE
 persist.vendor.cne.feature=1
 
@@ -49,6 +60,7 @@ ro.vendor.display.cabl=0
 
 # Graphics
 debug.egl.hw=1
+ro.egl.blobcache.multithread=true
 debug.gralloc.gfx_ubwc_disable=0
 debug.renderengine.backend=skiaglthreaded
 debug.renderengine.blur_algorithm=kawase2
@@ -58,13 +70,15 @@ dev.pm.dyn_samplingrate=1
 ro.hardware.egl=adreno
 ro.launcher.blur.appLaunch=0
 ro.opengles.version=196610
-ro.sf.lcd_density=420
+ro.sf.lcd_density=400
 vendor.display.disable_rotator_split=1
 vendor.display.disable_scaler=1
 vendor.display.disable_skip_validate=1
 vendor.display.enable_default_color_mode=1
 vendor.display.perf_hint_window=50
 vendor.gralloc.enable_fb_ubwc=1
+# Input
+ro.input.resampling=true
 
 # IMS
 persist.dbg.volte_avail_ovr=1
@@ -92,3 +106,30 @@ persist.vendor.radio.sib16_support=1
 # SoC
 ro.soc.manufacturer=Qualcomm
 ro.soc.model=MSM8996
+
+ro.mist.display=1080 x 1920, 60 hz
+ro.mist.battery=3000mah
+ro.mist.soc=Snapdragon® 820
+ro.mist.camera=16MP
+ro.mist.front=4MP
+ro.mist.platform=MSM8996
+ro.mist.screen=5.15' IPS LCD
+ro.mist.device.name=Xiaomi Mi 5 
+
+# LMKD (Low Memory Killer) PSI Tuning
+ro.lmk.kill_heaviest_task=true
+ro.lmk.kill_timeout_ms=100
+ro.lmk.psi_complete_stall_ms=70
+ro.lmk.swap_free_low_percentage=10
+ro.lmk.thrashing_limit=30
+ro.lmk.thrashing_limit_decay=10
+
+# App Compaction & Background Process Optimization
+ro.sys.fw.bg_apps_limit=24
+persist.sys.app_compact_window_size=500
+persist.sys.fw.compact_free_pages=true
+persist.sys.fw.bsg_enabled=true
+
+# SQLite I/O Performance (WAL Tuning)
+debug.sqlite.syncmode=NORMAL
+debug.sqlite.wal.syncmode=NORMAL
