@@ -1,9 +1,9 @@
 # eBPF
 ro.bpf.kver_override=5.10.239
 
-# Enable blurs, hidden under dev option
+# Blurs (disabled for smooth 60fps on Adreno 530)
 ro.sf.blurs_are_expensive=1
-ro.surface_flinger.supports_background_blur=1
+ro.surface_flinger.supports_background_blur=0
 persist.sys.sf.disable_blurs=1
 
 # SurfaceFlinger
@@ -14,15 +14,21 @@ ro.surface_flinger.use_context_priority=true
 # IMS
 ro.telephony.block_binder_thread_on_incoming_calls=false
 
-# LMKD
-ro.lmk.low=1001
-ro.lmk.medium=800
-ro.lmk.critical=0
-ro.lmk.critical_upgrade=false
-ro.lmk.upgrade_pressure=100
-ro.lmk.downgrade_pressure=100
-ro.lmk.kill_heaviest_task=false
+# LMKD (PSI-based memory management tuned for 3GB RAM)
+ro.lmk.use_psi=true
+ro.lmk.use_minfree_levels=false
+ro.lmk.kill_heaviest_task=true
 ro.lmk.kill_timeout_ms=100
-ro.lmk.use_minfree_levels=true
-ro.lmk.relaxed_available_memory=true
-ro.lmk.swap_free_low_percentage=10
+ro.lmk.psi_partial_stall_ms=70
+ro.lmk.psi_complete_stall_ms=500
+ro.lmk.swap_free_low_percentage=20
+ro.lmk.thrashing_limit=30
+ro.lmk.thrashing_limit_decay=10
+ro.sys.fw.bg_apps_limit=16
+
+# ART / dex2oat tuning for 3GB RAM + 4 cores
+dalvik.vm.madvise.odexfile.size=8388608
+dalvik.vm.madvise.vdexfile.size=8388608
+dalvik.vm.dex2oat-threads=2
+dalvik.vm.boot-dex2oat-threads=2
+dalvik.vm.dex2oat-Xmx=256m
