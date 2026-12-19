@@ -54,6 +54,15 @@ on init
     chown system system /sys/class/power_supply/battery/battery_charging_enabled
     chmod 0660 /sys/class/power_supply/battery/battery_charging_enabled
 
+on charger
+    chown system system /sys/class/leds/red/brightness
+    chown system system /sys/class/leds/green/brightness
+    chown system system /sys/class/leds/blue/brightness
+    write /sys/class/power_supply/battery/battery_charging_enabled 1
+
+on property:sys.shutdown.requested=*
+    write /sys/class/power_supply/battery/battery_charging_enabled 1
+
 on fs
     wait /dev/block/platform/soc/${ro.boot.bootdevice}
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
@@ -296,11 +305,8 @@ on boot
 on property:sys.boot_completed=1
     # Enable ZRAM on boot_complete
     swapon_all /vendor/etc/fstab.qcom
-    write /proc/sys/vm/swappiness 160
+    write /proc/sys/vm/swappiness 85
     write /proc/sys/vm/vfs_cache_pressure 60
-    write /proc/sys/vm/dirty_ratio 15
-    write /proc/sys/vm/dirty_background_ratio 5
-    write /proc/sys/vm/extra_free_kbytes 24300
 
     # end boot time fs tune
     write /sys/block/sda/queue/scheduler deadline

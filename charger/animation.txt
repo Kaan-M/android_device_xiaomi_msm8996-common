@@ -1,0 +1,16 @@
+# Xiaomi Mi 5 (gemini) modern offline charging animation (1080x1920)
+animation: 3 2 charger/battery_scale
+fail: charger/battery_fail
+overheat: charger/battery_overheat
+
+# Percent text centered horizontally, 45px below the 440px-tall centered battery
+percent_display: c 1225 240 244 248 255 charger/percent_font
+
+frame: 450 0 14
+frame: 450 0 29
+frame: 450 0 44
+frame: 450 0 59
+frame: 450 0 74
+frame: 450 0 89
+frame: 450 0 97
+frame: 450 0 100

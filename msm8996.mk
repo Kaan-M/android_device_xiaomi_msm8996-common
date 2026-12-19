@@ -210,7 +210,15 @@ PRODUCT_COPY_FILES += \
 # Healthd
 PRODUCT_PACKAGES += \
     android.hardware.health-service.qti \
-    android.hardware.health-service.qti_recovery
+    android.hardware.health-service.qti_recovery \
+    charger_res_images_vendor
+
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/charger/animation.txt:$(TARGET_COPY_OUT_VENDOR)/etc/res/values/charger/animation.txt \
+    $(LOCAL_PATH)/charger/battery_scale.png:$(TARGET_COPY_OUT_VENDOR)/etc/res/images/charger/battery_scale.png \
+    $(LOCAL_PATH)/charger/battery_fail.png:$(TARGET_COPY_OUT_VENDOR)/etc/res/images/charger/battery_fail.png \
+    $(LOCAL_PATH)/charger/battery_overheat.png:$(TARGET_COPY_OUT_VENDOR)/etc/res/images/charger/battery_overheat.png \
+    $(LOCAL_PATH)/charger/percent_font.png:$(TARGET_COPY_OUT_VENDOR)/etc/res/images/charger/percent_font.png
 
 # HIDL
 PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE := true
