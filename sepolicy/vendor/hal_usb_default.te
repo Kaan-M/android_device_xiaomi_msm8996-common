@@ -1,0 +1,4 @@
+allow hal_usb_default self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
+r_dir_file(hal_usb_default, sysfs_extcon)
+r_dir_file(hal_usb_default, sysfs_batteryinfo)
+allow hal_usb_default sysfs:dir r_dir_perms;
