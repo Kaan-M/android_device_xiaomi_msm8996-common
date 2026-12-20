@@ -2,12 +2,16 @@ package com.xiaomi.mi5.updater;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IRecoverySystem;
+import android.os.PowerManager;
 import android.os.RecoverySystem;
+import android.os.ServiceManager;
 import android.os.SystemProperties;
 import android.text.Html;
 import android.text.Spanned;
@@ -31,6 +35,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -81,7 +86,7 @@ public class UpdaterActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r10");
+        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r11");
         buildUi();
         refreshLocalState();
         UpdateCheckJobService.schedule(this);
@@ -432,12 +437,27 @@ public class UpdaterActivity extends Activity {
 
         new Thread(() -> {
             try {
+                IRecoverySystem rs = IRecoverySystem.Stub.asInterface(
+                        ServiceManager.getService(Context.RECOVERY_SERVICE));
+                if (rs == null) {
+                    throw new IOException("Recovery service unavailable");
+                }
+                if (!rs.allocateSpaceForUpdate(OTA_FILE.getCanonicalPath())) {
+                    throw new IOException("Failed to allocate space for update "
+                            + OTA_FILE.getAbsolutePath());
+                }
                 RecoverySystem.processPackage(this, OTA_FILE, progress -> runOnUiThread(() -> {
                     mProgressBar.setProgress(progress);
                     mStatusText.setText(getString(R.string.status_preparing_recovery, progress));
                 }));
                 runOnUiThread(() -> mStatusText.setText(R.string.status_rebooting));
-                RecoverySystem.installPackage(this, OTA_FILE, true);
+                String command = "--update_package=@/cache/recovery/block.map\n"
+                        + "--locale=" + Locale.getDefault().toLanguageTag() + "\n";
+                if (!rs.setupBcb(command)) {
+                    throw new IOException("Setup BCB failed");
+                }
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                pm.reboot(PowerManager.REBOOT_RECOVERY_UPDATE);
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     mProgressBar.setVisibility(View.GONE);

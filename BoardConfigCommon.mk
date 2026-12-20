@@ -205,7 +205,7 @@ BOARD_HOSTAPD_DRIVER := NL80211
 BOARD_HOSTAPD_PRIVATE_LIB := //hardware/qcom-caf/wlan/qcwcn:lib_driver_cmd_$(BOARD_WLAN_DEVICE)
 HOSTAPD_VERSION := VER_0_8_X
 WIFI_AVOID_IFACE_RESET_MAC_CHANGE := true
-WIFI_HAL_INTERFACE_COMBINATIONS := {{{STA, AP}, 1}, {{P2P}, 1}}
+# QCA6174 on Mi 5 uses V1 dual-mode (kV1Sta: STA+P2P vs kV1Ap: AP) instead of single-mode virtual iface creation
 WIFI_DRIVER_STATE_CTRL_PARAM := "/sys/module/wlan/parameters/fwpath"
 WIFI_DRIVER_STATE_ON := ""
 WIFI_DRIVER_STATE_OFF := ""
