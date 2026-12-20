@@ -38,4 +38,4 @@ pm.dexopt.bg-dexopt.concurrency=1
 pm.dexopt.install.concurrency=1
 
 # Current release tag for Mi5Updater
-ro.gemini.release_tag=v17-CP2A.260605.016-r12
+ro.gemini.release_tag=v17-CP2A.260605.016-r13
