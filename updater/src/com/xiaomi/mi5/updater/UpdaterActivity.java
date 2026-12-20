@@ -2,6 +2,7 @@ package com.xiaomi.mi5.updater;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -14,6 +15,8 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -77,7 +80,8 @@ public class UpdaterActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r6");
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r10");
         buildUi();
         refreshLocalState();
         UpdateCheckJobService.schedule(this);
@@ -123,12 +127,26 @@ public class UpdaterActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+            Insets sb = insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            v.setPadding(sb.left, sb.top, sb.right, sb.bottom);
+            return insets;
+        });
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, pad);
         scroll.addView(root, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView header = new TextView(this);
+        header.setText(R.string.app_name);
+        header.setTextSize(26f);
+        header.setTypeface(null, Typeface.BOLD);
+        header.setPadding(0, Math.round(8 * d), 0, Math.round(16 * d));
+        root.addView(header);
 
         LinearLayout statusCard = makeCard(d, gap);
         root.addView(statusCard);
