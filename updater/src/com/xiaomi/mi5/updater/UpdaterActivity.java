@@ -86,7 +86,7 @@ public class UpdaterActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r11");
+        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r12");
         buildUi();
         refreshLocalState();
         UpdateCheckJobService.schedule(this);
