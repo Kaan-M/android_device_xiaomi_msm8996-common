@@ -24,13 +24,24 @@ android_app {
     srcs: ["src/**/*.java"],
     resource_dirs: ["res"],
     manifest: "AndroidManifest.xml",
-    required: ["privapp_whitelist_com.xiaomi.mi5.updater"],
+    required: [
+        "privapp_whitelist_com.xiaomi.mi5.updater",
+        "default_permissions_com.xiaomi.mi5.updater",
+    ],
 }
 
 prebuilt_etc {
     name: "privapp_whitelist_com.xiaomi.mi5.updater",
     sub_dir: "permissions",
     src: "privapp-permissions-mi5updater.xml",
+    filename_from_src: true,
+    system_ext_specific: true,
+}
+
+prebuilt_etc {
+    name: "default_permissions_com.xiaomi.mi5.updater",
+    sub_dir: "default-permissions",
+    src: "default-permissions-mi5updater.xml",
     filename_from_src: true,
     system_ext_specific: true,
 }

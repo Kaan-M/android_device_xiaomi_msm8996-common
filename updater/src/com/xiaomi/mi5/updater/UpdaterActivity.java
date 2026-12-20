@@ -2,10 +2,14 @@ package com.xiaomi.mi5.updater;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.RecoverySystem;
 import android.os.SystemProperties;
+import android.text.Html;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -38,17 +42,20 @@ import app.seamlessupdate.client.R;
 
 public class UpdaterActivity extends Activity {
 
-    private static final String LATEST_RELEASE_URL =
+    static final String LATEST_RELEASE_URL =
             "https://api.github.com/repos/Kaan-M/grapheneos-17-xiaomi-gemini/releases/latest";
     private static final File OTA_DIR = new File("/data/ota_package");
     private static final File OTA_FILE = new File(OTA_DIR, "gemini-ota.zip");
     private static final File OTA_TMP_FILE = new File(OTA_DIR, "gemini-ota.zip.tmp");
-    private static final Pattern SHA256_OTA_PATTERN = Pattern.compile(
+    private static final Pattern SHA256_OTA_BEFORE_PATTERN = Pattern.compile(
             "([0-9a-fA-F]{64})\\s+gemini-ota\\.zip");
+    private static final Pattern SHA256_OTA_AFTER_PATTERN = Pattern.compile(
+            "gemini-ota\\.zip[^0-9a-fA-F]{1,12}([0-9a-fA-F]{64})");
 
     private TextView mCurrentVersionText;
     private TextView mBuildInfoText;
     private TextView mStatusText;
+    private LinearLayout mChangelogCard;
     private TextView mChangelogHeader;
     private TextView mChangelogText;
     private ProgressBar mProgressBar;
@@ -73,11 +80,30 @@ public class UpdaterActivity extends Activity {
         mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r6");
         buildUi();
         refreshLocalState();
+        UpdateCheckJobService.schedule(this);
+        checkForUpdates();
+    }
+
+    private LinearLayout makeCard(float d, int gap) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(16 * d);
+        card.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(16 * d);
+        bg.setColor(0x14FFFFFF);
+        bg.setStroke(Math.max(1, Math.round(1 * d)), 0x28FFFFFF);
+        card.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = gap;
+        card.setLayoutParams(lp);
+        return card;
     }
 
     private void buildUi() {
         float d = getResources().getDisplayMetrics().density;
-        int pad = Math.round(20 * d);
+        int pad = Math.round(16 * d);
         int gap = Math.round(12 * d);
 
         ScrollView scroll = new ScrollView(this);
@@ -89,23 +115,29 @@ public class UpdaterActivity extends Activity {
         scroll.addView(root, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        LinearLayout statusCard = makeCard(d, gap);
+        root.addView(statusCard);
+
         mCurrentVersionText = new TextView(this);
         mCurrentVersionText.setTextSize(18f);
+        mCurrentVersionText.setTypeface(null, Typeface.BOLD);
         mCurrentVersionText.setText(getString(R.string.current_version_label, mCurrentTag));
-        root.addView(mCurrentVersionText);
+        statusCard.addView(mCurrentVersionText);
 
         mBuildInfoText = new TextView(this);
         mBuildInfoText.setTextSize(13f);
+        mBuildInfoText.setAlpha(0.75f);
         mBuildInfoText.setPadding(0, Math.round(4 * d), 0, gap);
         mBuildInfoText.setText(getString(
                 R.string.build_date_label, Build.DISPLAY, Build.DEVICE));
-        root.addView(mBuildInfoText);
+        statusCard.addView(mBuildInfoText);
 
         mStatusText = new TextView(this);
         mStatusText.setTextSize(15f);
-        mStatusText.setPadding(0, gap, 0, gap);
+        mStatusText.setLineSpacing(0f, 1.2f);
+        mStatusText.setPadding(0, Math.round(4 * d), 0, gap);
         mStatusText.setText(R.string.status_idle);
-        root.addView(mStatusText);
+        statusCard.addView(mStatusText);
 
         mProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         mProgressBar.setMax(100);
@@ -113,7 +145,7 @@ public class UpdaterActivity extends Activity {
         LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         pbLp.bottomMargin = gap;
-        root.addView(mProgressBar, pbLp);
+        statusCard.addView(mProgressBar, pbLp);
 
         mCheckButton = makeButton(R.string.btn_check, v -> checkForUpdates());
         root.addView(mCheckButton);
@@ -134,17 +166,21 @@ public class UpdaterActivity extends Activity {
         mDeleteButton.setVisibility(View.GONE);
         root.addView(mDeleteButton);
 
+        mChangelogCard = makeCard(d, gap);
+        mChangelogCard.setVisibility(View.GONE);
+        root.addView(mChangelogCard);
+
         mChangelogHeader = new TextView(this);
         mChangelogHeader.setText(R.string.changelog_title);
-        mChangelogHeader.setTextSize(15f);
-        mChangelogHeader.setPadding(0, gap * 2, 0, Math.round(6 * d));
-        mChangelogHeader.setVisibility(View.GONE);
-        root.addView(mChangelogHeader);
+        mChangelogHeader.setTextSize(16f);
+        mChangelogHeader.setTypeface(null, Typeface.BOLD);
+        mChangelogHeader.setPadding(0, 0, 0, Math.round(8 * d));
+        mChangelogCard.addView(mChangelogHeader);
 
         mChangelogText = new TextView(this);
-        mChangelogText.setTextSize(13f);
-        mChangelogText.setVisibility(View.GONE);
-        root.addView(mChangelogText);
+        mChangelogText.setTextSize(14f);
+        mChangelogText.setLineSpacing(0f, 1.25f);
+        mChangelogCard.addView(mChangelogText);
 
         setContentView(scroll);
     }
@@ -229,11 +265,7 @@ public class UpdaterActivity extends Activity {
                     }
                 }
 
-                String sha = null;
-                Matcher m = SHA256_OTA_PATTERN.matcher(body);
-                if (m.find()) {
-                    sha = m.group(1).toLowerCase(Locale.US);
-                }
+                String sha = parseSha256(body);
 
                 final String fTag = tag;
                 final String fBody = body;
@@ -248,16 +280,16 @@ public class UpdaterActivity extends Activity {
                     mExpectedSha256 = fSha;
 
                     if (!TextUtils.isEmpty(fBody)) {
-                        mChangelogHeader.setVisibility(View.VISIBLE);
-                        mChangelogText.setVisibility(View.VISIBLE);
-                        mChangelogText.setText(fBody);
+                        mChangelogCard.setVisibility(View.VISIBLE);
+                        mChangelogText.setText(formatMarkdown(fBody));
                     }
 
                     if (TextUtils.isEmpty(fUrl)) {
                         mStatusText.setText(getString(R.string.status_no_ota_asset, fTag));
+                        mDownloadButton.setVisibility(View.GONE);
                     } else if (fTag.equals(mCurrentTag)) {
                         mStatusText.setText(getString(R.string.status_up_to_date, mCurrentTag));
-                        mDownloadButton.setVisibility(View.VISIBLE);
+                        mDownloadButton.setVisibility(View.GONE);
                     } else {
                         String sizeStr = fSize > 0
                                 ? (fSize / (1024L * 1024L)) + " MB"
@@ -452,6 +484,65 @@ public class UpdaterActivity extends Activity {
                 mBusy.set(false);
             }
         }).start();
+    }
+
+    private static String parseSha256(String body) {
+        if (TextUtils.isEmpty(body)) return null;
+        Matcher m1 = SHA256_OTA_BEFORE_PATTERN.matcher(body);
+        if (m1.find()) return m1.group(1).toLowerCase(Locale.US);
+        Matcher m2 = SHA256_OTA_AFTER_PATTERN.matcher(body);
+        if (m2.find()) return m2.group(1).toLowerCase(Locale.US);
+        return null;
+    }
+
+    private static Spanned formatMarkdown(String md) {
+        StringBuilder html = new StringBuilder();
+        String[] lines = md.replace("\r\n", "\n").split("\n");
+        boolean skipChecksumSection = false;
+        for (String rawLine : lines) {
+            String trimmed = rawLine.trim();
+            if (trimmed.matches("^#{1,6}\\s+.*SHA-256.*$")) {
+                skipChecksumSection = true;
+                continue;
+            }
+            if (skipChecksumSection) {
+                if (trimmed.startsWith("#") || trimmed.startsWith(">")) {
+                    skipChecksumSection = false;
+                } else {
+                    continue;
+                }
+            }
+            if (trimmed.isEmpty()) {
+                html.append("<br>");
+                continue;
+            }
+            if (trimmed.startsWith("### ")) {
+                html.append("<br><b>").append(inlineMd(trimmed.substring(4))).append("</b><br>");
+            } else if (trimmed.startsWith("## ")) {
+                html.append("<b>").append(inlineMd(trimmed.substring(3))).append("</b><br>");
+            } else if (trimmed.startsWith("# ")) {
+                html.append("<b>").append(inlineMd(trimmed.substring(2))).append("</b><br>");
+            } else if (trimmed.startsWith("> ")) {
+                html.append("<br><i>").append(inlineMd(trimmed.substring(2))).append("</i><br>");
+            } else if (rawLine.startsWith("  - ") || rawLine.startsWith("  * ")) {
+                html.append("&nbsp;&nbsp;&nbsp;&nbsp;&#9702; ")
+                        .append(inlineMd(rawLine.trim().substring(2))).append("<br>");
+            } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+                html.append("&#8226; ").append(inlineMd(trimmed.substring(2))).append("<br>");
+            } else {
+                html.append(inlineMd(trimmed)).append("<br>");
+            }
+        }
+        return Html.fromHtml(html.toString(), Html.FROM_HTML_MODE_COMPACT);
+    }
+
+    private static String inlineMd(String s) {
+        String escaped = s.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
+        escaped = escaped.replaceAll("\\*\\*(.+?)\\*\\*", "<b>$1</b>");
+        escaped = escaped.replaceAll("`([^`]+)`", "<tt>$1</tt>");
+        return escaped;
     }
 
     private static String bytesToHex(byte[] bytes) {

@@ -28,4 +28,8 @@
     <string name="confirm_install_cancel">Cancel</string>
     <string name="changelog_title">Release notes</string>
     <string name="local_pkg_present">Downloaded package ready on device (%1$d MB).</string>
+    <string name="notif_channel_name">System updates</string>
+    <string name="notif_channel_desc">Notifications when a new GrapheneOS 17 release is available</string>
+    <string name="notif_update_title">System update available</string>
+    <string name="notif_update_text">%1$s is ready to download and install.</string>
 </resources>
