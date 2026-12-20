@@ -364,7 +364,12 @@ PRODUCT_PACKAGES += \
 
 # Shims
 PRODUCT_PACKAGES += \
-    libbase_shim
+    libbase_shim \
+    TrichromeWebViewDualArch \
+    Messaging
+
+PRODUCT_COPY_FILES += \
+    device/sample/etc/apns-full-conf.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/apns-conf.xml
 
 # Soong namespaces
 PRODUCT_SOONG_NAMESPACES += \

@@ -66,7 +66,7 @@ public class UpdaterActivity extends Activity {
     private Button mDeleteButton;
 
     private final AtomicBoolean mBusy = new AtomicBoolean(false);
-    private final AtomicBoolean mCancelDownload = new AtomicBoolean(false);
+    private final OtaDownloadService.Listener mDownloadListener = this::syncFromDownloadService;
 
     private String mCurrentTag;
     private String mLatestTag;
@@ -81,7 +81,22 @@ public class UpdaterActivity extends Activity {
         buildUi();
         refreshLocalState();
         UpdateCheckJobService.schedule(this);
-        checkForUpdates();
+        if (!OtaDownloadService.isActive()) {
+            checkForUpdates();
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        OtaDownloadService.setListener(mDownloadListener);
+        syncFromDownloadService();
+    }
+
+    @Override
+    protected void onStop() {
+        OtaDownloadService.setListener(null);
+        super.onStop();
     }
 
     private LinearLayout makeCard(float d, int gap) {
@@ -154,7 +169,7 @@ public class UpdaterActivity extends Activity {
         mDownloadButton.setVisibility(View.GONE);
         root.addView(mDownloadButton);
 
-        mCancelButton = makeButton(R.string.btn_cancel, v -> mCancelDownload.set(true));
+        mCancelButton = makeButton(R.string.btn_cancel, v -> OtaDownloadService.cancel());
         mCancelButton.setVisibility(View.GONE);
         root.addView(mCancelButton);
 
@@ -311,133 +326,68 @@ public class UpdaterActivity extends Activity {
         }).start();
     }
 
-    private void downloadUpdate() {
-        if (TextUtils.isEmpty(mLatestDownloadUrl)) return;
-        if (!mBusy.compareAndSet(false, true)) return;
-
-        mCancelDownload.set(false);
-        mCheckButton.setEnabled(false);
-        mDownloadButton.setEnabled(false);
-        mInstallButton.setVisibility(View.GONE);
-        mDeleteButton.setVisibility(View.GONE);
-        mCancelButton.setVisibility(View.VISIBLE);
-        mProgressBar.setVisibility(View.VISIBLE);
-        mProgressBar.setIndeterminate(false);
-        mProgressBar.setProgress(0);
-
-        new Thread(() -> {
-            HttpURLConnection conn = null;
-            try {
-                if (!OTA_DIR.exists()) {
-                    OTA_DIR.mkdirs();
-                }
-                OTA_TMP_FILE.delete();
-
-                conn = (HttpURLConnection) new URL(mLatestDownloadUrl).openConnection();
-                conn.setInstanceFollowRedirects(true);
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(30000);
-                conn.setRequestProperty("User-Agent", "Mi5Updater/1.0");
-
-                int code = conn.getResponseCode();
-                if (code != 200) {
-                    throw new IllegalStateException("HTTP " + code);
-                }
-
-                long total = conn.getContentLengthLong();
-                if (total <= 0) total = mLatestSizeBytes;
-
-                MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                long downloaded = 0;
-                long lastUiUpdate = 0;
-
-                try (InputStream in = new BufferedInputStream(conn.getInputStream());
-                     FileOutputStream out = new FileOutputStream(OTA_TMP_FILE)) {
-                    byte[] buf = new byte[65536];
-                    int n;
-                    while ((n = in.read(buf)) != -1) {
-                        if (mCancelDownload.get()) {
-                            throw new InterruptedException("Cancelled");
-                        }
-                        out.write(buf, 0, n);
-                        digest.update(buf, 0, n);
-                        downloaded += n;
-
-                        long now = System.currentTimeMillis();
-                        if (now - lastUiUpdate >= 250) {
-                            lastUiUpdate = now;
-                            final long dNow = downloaded;
-                            final long tNow = total;
-                            final int pct = tNow > 0 ? (int) ((dNow * 100L) / tNow) : 0;
-                            runOnUiThread(() -> {
-                                mProgressBar.setProgress(pct);
-                                mStatusText.setText(getString(
-                                        R.string.status_downloading,
-                                        mLatestTag != null ? mLatestTag : "OTA",
-                                        pct,
-                                        dNow / (1024L * 1024L),
-                                        tNow > 0 ? tNow / (1024L * 1024L) : 0));
-                            });
-                        }
-                    }
-                    out.getFD().sync();
-                }
-
-                runOnUiThread(() -> {
-                    mCancelButton.setVisibility(View.GONE);
-                    mProgressBar.setIndeterminate(true);
-                    mStatusText.setText(R.string.status_verifying);
-                });
-
-                String actualSha = bytesToHex(digest.digest());
-                if (!TextUtils.isEmpty(mExpectedSha256)
-                        && !mExpectedSha256.equalsIgnoreCase(actualSha)) {
-                    throw new SecurityException("SHA-256 mismatch");
-                }
-
-                RecoverySystem.verifyPackage(OTA_TMP_FILE, progress -> runOnUiThread(() -> {
-                    mProgressBar.setIndeterminate(false);
-                    mProgressBar.setProgress(progress);
-                }), null);
-
-                OTA_FILE.delete();
-                if (!OTA_TMP_FILE.renameTo(OTA_FILE)) {
-                    throw new IllegalStateException("Failed to finalize gemini-ota.zip");
-                }
-                OTA_FILE.setReadable(true, false);
-
-                runOnUiThread(() -> {
-                    mProgressBar.setVisibility(View.GONE);
-                    mStatusText.setText(getString(
-                            R.string.status_ready_to_install,
-                            mLatestTag != null ? mLatestTag : OTA_FILE.getName()));
-                    refreshLocalState();
-                });
-            } catch (InterruptedException ie) {
-                OTA_TMP_FILE.delete();
-                runOnUiThread(() -> {
-                    mProgressBar.setVisibility(View.GONE);
-                    mStatusText.setText(R.string.status_download_cancelled);
-                    refreshLocalState();
-                });
-            } catch (Exception e) {
-                OTA_TMP_FILE.delete();
-                runOnUiThread(() -> {
-                    mProgressBar.setVisibility(View.GONE);
-                    mStatusText.setText(getString(
-                            R.string.status_download_failed, e.getMessage()));
-                    refreshLocalState();
-                });
-            } finally {
-                if (conn != null) conn.disconnect();
-                mBusy.set(false);
-                runOnUiThread(() -> {
-                    mCancelButton.setVisibility(View.GONE);
-                    mCheckButton.setEnabled(true);
-                    mDownloadButton.setEnabled(true);
-                });
+    private void syncFromDownloadService() {
+        OtaDownloadService.State state = OtaDownloadService.sState;
+        if (state == OtaDownloadService.State.DOWNLOADING) {
+            mCheckButton.setEnabled(false);
+            mDownloadButton.setEnabled(false);
+            mInstallButton.setVisibility(View.GONE);
+            mDeleteButton.setVisibility(View.GONE);
+            mCancelButton.setVisibility(View.VISIBLE);
+            mProgressBar.setVisibility(View.VISIBLE);
+            mProgressBar.setIndeterminate(false);
+            mProgressBar.setProgress(OtaDownloadService.sPercent);
+            mStatusText.setText(getString(
+                    R.string.status_downloading,
+                    OtaDownloadService.sTag,
+                    OtaDownloadService.sPercent,
+                    OtaDownloadService.sDownloadedMb,
+                    OtaDownloadService.sTotalMb));
+        } else if (state == OtaDownloadService.State.VERIFYING) {
+            mCheckButton.setEnabled(false);
+            mDownloadButton.setEnabled(false);
+            mInstallButton.setVisibility(View.GONE);
+            mDeleteButton.setVisibility(View.GONE);
+            mCancelButton.setVisibility(View.GONE);
+            mProgressBar.setVisibility(View.VISIBLE);
+            if (OtaDownloadService.sPercent > 0) {
+                mProgressBar.setIndeterminate(false);
+                mProgressBar.setProgress(OtaDownloadService.sPercent);
+            } else {
+                mProgressBar.setIndeterminate(true);
             }
-        }).start();
+            mStatusText.setText(R.string.status_verifying);
+        } else if (state == OtaDownloadService.State.READY) {
+            mCancelButton.setVisibility(View.GONE);
+            mProgressBar.setVisibility(View.GONE);
+            mCheckButton.setEnabled(true);
+            mDownloadButton.setEnabled(true);
+            mStatusText.setText(getString(R.string.status_ready_to_install, OtaDownloadService.sTag));
+            refreshLocalState();
+        } else if (state == OtaDownloadService.State.CANCELLED) {
+            mCancelButton.setVisibility(View.GONE);
+            mProgressBar.setVisibility(View.GONE);
+            mCheckButton.setEnabled(true);
+            mDownloadButton.setEnabled(true);
+            mStatusText.setText(R.string.status_download_cancelled);
+            refreshLocalState();
+        } else if (state == OtaDownloadService.State.FAILED) {
+            mCancelButton.setVisibility(View.GONE);
+            mProgressBar.setVisibility(View.GONE);
+            mCheckButton.setEnabled(true);
+            mDownloadButton.setEnabled(true);
+            mStatusText.setText(getString(
+                    R.string.status_download_failed, OtaDownloadService.sErrorMessage));
+            refreshLocalState();
+        }
+    }
+
+    private void downloadUpdate() {
+        if (TextUtils.isEmpty(mLatestDownloadUrl) || mBusy.get() || OtaDownloadService.isActive()) {
+            return;
+        }
+        OtaDownloadService.startDownload(
+                this, mLatestTag, mLatestDownloadUrl, mLatestSizeBytes, mExpectedSha256);
     }
 
     private void confirmAndInstall() {

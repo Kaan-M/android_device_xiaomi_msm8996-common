@@ -32,4 +32,6 @@
     <string name="notif_channel_desc">Notifications when a new GrapheneOS 17 release is available</string>
     <string name="notif_update_title">System update available</string>
     <string name="notif_update_text">%1$s is ready to download and install.</string>
+    <string name="notif_progress_channel_name">OTA download progress</string>
+    <string name="notif_progress_title">System update (%1$s)</string>
 </resources>

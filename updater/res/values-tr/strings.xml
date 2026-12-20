@@ -32,4 +32,6 @@
     <string name="notif_channel_desc">Yeni GrapheneOS 17 sürümü yayınlandığında bildirim gönderir</string>
     <string name="notif_update_title">Yeni sistem güncellemesi hazır</string>
     <string name="notif_update_text">%1$s indirmeye ve kuruluma hazır.</string>
+    <string name="notif_progress_channel_name">OTA indirme ilerlemesi</string>
+    <string name="notif_progress_title">Sistem güncellemesi (%1$s)</string>
 </resources>

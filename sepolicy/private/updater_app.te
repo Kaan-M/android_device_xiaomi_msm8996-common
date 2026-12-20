@@ -1,3 +1,7 @@
 # Allow A-only OTA updater (app.seamlessupdate.client) to call IRecoverySystem
 # (RecoverySystem.processPackage / installPackage -> uncrypt + BCB setup).
 allow updater_app recovery_service:service_manager find;
+
+# Allow RecoverySystem.installPackage(..., true) to verify /cache/recovery/block.map exists.
+allow updater_app { cache_file cache_recovery_file }:dir r_dir_perms;
+allow updater_app { cache_file cache_recovery_file }:file { read getattr };
