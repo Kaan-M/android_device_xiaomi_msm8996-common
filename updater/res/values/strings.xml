@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">System update</string>
+    <string name="current_version_label">Installed release: %1$s</string>
+    <string name="build_date_label">Build: %1$s (%2$s)</string>
+    <string name="status_idle">Tap Check for updates to query GitHub Releases.</string>
+    <string name="status_checking">Checking GitHub Releases…</string>
+    <string name="status_up_to_date">Your device is up to date (%1$s).</string>
+    <string name="status_update_available">Update available: %1$s (%2$s)</string>
+    <string name="status_no_ota_asset">Release %1$s has no gemini-ota.zip asset yet.</string>
+    <string name="status_check_failed">Update check failed: %1$s</string>
+    <string name="status_downloading">Downloading %1$s: %2$d%% (%3$d / %4$d MB)</string>
+    <string name="status_verifying">Verifying SHA-256 and OTA signature…</string>
+    <string name="status_ready_to_install">Verified and ready to install: %1$s</string>
+    <string name="status_download_failed">Download or verification failed: %1$s</string>
+    <string name="status_download_cancelled">Download cancelled.</string>
+    <string name="status_preparing_recovery">Preparing OTA package for Recovery (uncrypt): %1$d%%</string>
+    <string name="status_rebooting">Rebooting into Recovery to install update…</string>
+    <string name="status_install_failed">Install preparation failed: %1$s</string>
+    <string name="btn_check">Check for updates</string>
+    <string name="btn_download">Download update</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_install">Install &amp; Reboot</string>
+    <string name="btn_delete_local">Delete downloaded package</string>
+    <string name="confirm_install_title">Install system update?</string>
+    <string name="confirm_install_msg">The device will reboot into Recovery to flash %1$s and automatically restart when finished. Your data will be kept.</string>
+    <string name="confirm_install_ok">Reboot &amp; Install</string>
+    <string name="confirm_install_cancel">Cancel</string>
+    <string name="changelog_title">Release notes</string>
+    <string name="local_pkg_present">Downloaded package ready on device (%1$d MB).</string>
+</resources>

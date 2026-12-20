@@ -1,0 +1,3 @@
+# Allow A-only OTA updater (app.seamlessupdate.client) to call IRecoverySystem
+# (RecoverySystem.processPackage / installPackage -> uncrypt + BCB setup).
+allow updater_app recovery_service:service_manager find;

@@ -36,3 +36,6 @@ dalvik.vm.background-dex2oat-cpu-set=0,1
 dalvik.vm.dex2oat-Xmx=256m
 pm.dexopt.bg-dexopt.concurrency=1
 pm.dexopt.install.concurrency=1
+
+# Current release tag for Mi5Updater
+ro.gemini.release_tag=v17-CP2A.260605.016-r6

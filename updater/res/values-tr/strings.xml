@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sistem güncellemesi</string>
+    <string name="current_version_label">Yüklü sürüm: %1$s</string>
+    <string name="build_date_label">Derleme: %1$s (%2$s)</string>
+    <string name="status_idle">GitHub Releases üzerinden kontrol etmek için Güncellemeleri denetle\'ye dokunun.</string>
+    <string name="status_checking">GitHub Releases kontrol ediliyor…</string>
+    <string name="status_up_to_date">Cihazınız güncel (%1$s).</string>
+    <string name="status_update_available">Yeni güncelleme hazır: %1$s (%2$s)</string>
+    <string name="status_no_ota_asset">%1$s sürümünde henüz gemini-ota.zip dosyası yok.</string>
+    <string name="status_check_failed">Güncelleme denetimi başarısız: %1$s</string>
+    <string name="status_downloading">%1$s indiriliyor: %%%2$d (%3$d / %4$d MB)</string>
+    <string name="status_verifying">SHA-256 ve OTA imzası doğrulanıyor…</string>
+    <string name="status_ready_to_install">Doğrulandı ve kuruluma hazır: %1$s</string>
+    <string name="status_download_failed">İndirme veya doğrulama başarısız: %1$s</string>
+    <string name="status_download_cancelled">İndirme iptal edildi.</string>
+    <string name="status_preparing_recovery">OTA paketi Recovery için hazırlanıyor (uncrypt): %%%1$d</string>
+    <string name="status_rebooting">Güncellemeyi kurmak için Recovery\'ye yeniden başlatılıyor…</string>
+    <string name="status_install_failed">Kurulum hazırlığı başarısız: %1$s</string>
+    <string name="btn_check">Güncellemeleri denetle</string>
+    <string name="btn_download">Güncellemeyi indir</string>
+    <string name="btn_cancel">İptal</string>
+    <string name="btn_install">Kur ve Yeniden Başlat</string>
+    <string name="btn_delete_local">İndirilen paketi sil</string>
+    <string name="confirm_install_title">Sistem güncellemesi kurulsun mu?</string>
+    <string name="confirm_install_msg">Cihaz Recovery moduna geçerek %1$s paketini yükleyecek ve işlem bitince otomatik olarak yeniden başlayacak. Verileriniz korunur.</string>
+    <string name="confirm_install_ok">Yeniden Başlat ve Kur</string>
+    <string name="confirm_install_cancel">Vazgeç</string>
+    <string name="changelog_title">Sürüm notları</string>
+    <string name="local_pkg_present">Cihazda kuruluma hazır indirilmiş paket var (%1$d MB).</string>
+</resources>
