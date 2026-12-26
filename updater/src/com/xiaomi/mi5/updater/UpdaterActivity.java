@@ -59,6 +59,8 @@ public class UpdaterActivity extends Activity {
             "([0-9a-fA-F]{64})\\s+gemini-ota\\.zip");
     private static final Pattern SHA256_OTA_AFTER_PATTERN = Pattern.compile(
             "gemini-ota\\.zip[^0-9a-fA-F]{1,12}([0-9a-fA-F]{64})");
+    private static final Pattern RELEASE_REV_PATTERN = Pattern.compile(
+            "^(.*)-r(\\d+)$");
 
     private TextView mCurrentVersionText;
     private TextView mBuildInfoText;
@@ -327,7 +329,7 @@ public class UpdaterActivity extends Activity {
                     if (TextUtils.isEmpty(fUrl)) {
                         mStatusText.setText(getString(R.string.status_no_ota_asset, fTag));
                         mDownloadButton.setVisibility(View.GONE);
-                    } else if (fTag.equals(mCurrentTag)) {
+                    } else if (!isNewerTag(fTag, mCurrentTag)) {
                         mStatusText.setText(getString(R.string.status_up_to_date, mCurrentTag));
                         mDownloadButton.setVisibility(View.GONE);
                     } else {
@@ -439,6 +441,8 @@ public class UpdaterActivity extends Activity {
 
         new Thread(() -> {
             try {
+                // Re-verify on-disk OTA package signature before uncrypt/reboot.
+                RecoverySystem.verifyPackage(OTA_FILE, null, null);
                 IRecoverySystem rs = IRecoverySystem.Stub.asInterface(
                         ServiceManager.getService(Context.RECOVERY_SERVICE));
                 if (rs == null) {
@@ -474,6 +478,25 @@ public class UpdaterActivity extends Activity {
                 mBusy.set(false);
             }
         }).start();
+    }
+
+    static boolean isNewerTag(String remoteTag, String currentTag) {
+        if (TextUtils.isEmpty(remoteTag) || remoteTag.equals(currentTag)) {
+            return false;
+        }
+        if (TextUtils.isEmpty(currentTag)) {
+            return true;
+        }
+        Matcher rm = RELEASE_REV_PATTERN.matcher(remoteTag);
+        Matcher cm = RELEASE_REV_PATTERN.matcher(currentTag);
+        if (rm.matches() && cm.matches() && rm.group(1).equals(cm.group(1))) {
+            try {
+                return Integer.parseInt(rm.group(2)) > Integer.parseInt(cm.group(2));
+            } catch (NumberFormatException ignored) {
+                return !remoteTag.equals(currentTag);
+            }
+        }
+        return true;
     }
 
     private static String parseSha256(String body) {

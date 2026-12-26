@@ -47,6 +47,8 @@ public class OtaDownloadService extends Service {
     private static final String EXTRA_URL = "url";
     private static final String EXTRA_SIZE = "size";
     private static final String EXTRA_SHA256 = "sha256";
+    private static final String ALLOWED_URL_PREFIX =
+            "https://github.com/Kaan-M/grapheneos-17-xiaomi-gemini/";
     private static final String CHANNEL_ID = "ota_progress";
     private static final String PREFS_NAME = "updater_prefs";
     private static final String KEY_DOWNLOADED_TAG = "downloaded_ota_tag";
@@ -155,6 +157,9 @@ public class OtaDownloadService extends Service {
         HttpURLConnection conn = null;
         PowerManager.WakeLock wakeLock = null;
         try {
+            if (TextUtils.isEmpty(dlUrl) || !dlUrl.startsWith(ALLOWED_URL_PREFIX)) {
+                throw new SecurityException("Untrusted OTA download URL");
+            }
             if (TextUtils.isEmpty(expectedSha) || !expectedSha.matches("^[0-9a-fA-F]{64}$")) {
                 throw new SecurityException("Missing SHA-256 checksum in release metadata");
             }
@@ -179,6 +184,9 @@ public class OtaDownloadService extends Service {
             int code = conn.getResponseCode();
             if (code != 200) {
                 throw new IllegalStateException("HTTP " + code);
+            }
+            if (!"https".equalsIgnoreCase(conn.getURL().getProtocol())) {
+                throw new SecurityException("Non-HTTPS redirect blocked");
             }
 
             long total = conn.getContentLengthLong();

@@ -90,7 +90,7 @@ public class UpdateCheckJobService extends JobService {
                 }
 
                 String currentTag = SystemProperties.get("ro.gemini.release_tag", "");
-                if (hasOta && !TextUtils.isEmpty(tag) && !tag.equals(currentTag)) {
+                if (hasOta && UpdaterActivity.isNewerTag(tag, currentTag)) {
                     Context dpContext = createDeviceProtectedStorageContext();
                     SharedPreferences prefs = dpContext.getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
                     String lastNotified = prefs.getString(KEY_LAST_NOTIFIED_TAG, "");
