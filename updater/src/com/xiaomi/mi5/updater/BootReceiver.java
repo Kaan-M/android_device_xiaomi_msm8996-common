@@ -8,5 +8,8 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         UpdateCheckJobService.schedule(context);
+        if (intent != null && Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+            OtaDownloadService.cleanupInstalledPackage(context);
+        }
     }
 }

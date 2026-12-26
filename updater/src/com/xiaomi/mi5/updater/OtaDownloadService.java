@@ -7,12 +7,14 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.RecoverySystem;
+import android.os.SystemProperties;
 import android.text.TextUtils;
 
 import java.io.BufferedInputStream;
@@ -46,6 +48,8 @@ public class OtaDownloadService extends Service {
     private static final String EXTRA_SIZE = "size";
     private static final String EXTRA_SHA256 = "sha256";
     private static final String CHANNEL_ID = "ota_progress";
+    private static final String PREFS_NAME = "updater_prefs";
+    private static final String KEY_DOWNLOADED_TAG = "downloaded_ota_tag";
     private static final int NOTIF_PROGRESS_ID = 5010;
     private static final int NOTIF_DONE_ID = 5011;
 
@@ -71,6 +75,27 @@ public class OtaDownloadService extends Service {
 
     public static void cancel() {
         CANCEL_FLAG.set(true);
+    }
+
+    public static void cleanupInstalledPackage(Context context) {
+        if (isActive()) return;
+        if (OTA_TMP_FILE.exists()) {
+            OTA_TMP_FILE.delete();
+        }
+        Context dpContext = context.createDeviceProtectedStorageContext();
+        SharedPreferences prefs = dpContext.getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String downloadedTag = prefs.getString(KEY_DOWNLOADED_TAG, "");
+        String currentTag = SystemProperties.get("ro.gemini.release_tag", "");
+        if (OTA_FILE.exists() && !TextUtils.isEmpty(currentTag) && currentTag.equals(downloadedTag)) {
+            OTA_FILE.delete();
+            prefs.edit().remove(KEY_DOWNLOADED_TAG).apply();
+        }
+    }
+
+    public static void clearDownloadedTag(Context context) {
+        Context dpContext = context.createDeviceProtectedStorageContext();
+        SharedPreferences prefs = dpContext.getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        prefs.edit().remove(KEY_DOWNLOADED_TAG).apply();
     }
 
     public static void startDownload(
@@ -130,6 +155,10 @@ public class OtaDownloadService extends Service {
         HttpURLConnection conn = null;
         PowerManager.WakeLock wakeLock = null;
         try {
+            if (TextUtils.isEmpty(expectedSha) || !expectedSha.matches("^[0-9a-fA-F]{64}$")) {
+                throw new SecurityException("Missing SHA-256 checksum in release metadata");
+            }
+
             PowerManager pm = getSystemService(PowerManager.class);
             if (pm != null) {
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Mi5Updater:OtaDownload");
@@ -192,7 +221,7 @@ public class OtaDownloadService extends Service {
             notifyListener();
 
             String actualSha = bytesToHex(digest.digest());
-            if (!TextUtils.isEmpty(expectedSha) && !expectedSha.equalsIgnoreCase(actualSha)) {
+            if (TextUtils.isEmpty(expectedSha) || !expectedSha.equalsIgnoreCase(actualSha)) {
                 throw new SecurityException("SHA-256 mismatch");
             }
 
@@ -207,6 +236,10 @@ public class OtaDownloadService extends Service {
                 throw new IllegalStateException("Failed to finalize gemini-ota.zip");
             }
             OTA_FILE.setReadable(true, false);
+
+            SharedPreferences prefs = createDeviceProtectedStorageContext()
+                    .getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            prefs.edit().putString(KEY_DOWNLOADED_TAG, sTag).apply();
 
             sState = State.READY;
             sPercent = 100;

@@ -7,3 +7,4 @@ allow mm-qcamerad camera_socket:dir w_dir_perms;
 allow mm-qcamerad camera_socket:sock_file { create unlink write };
 
 get_prop(mm-qcamerad, camera_prop)
+dontaudit mm-qcamerad default_prop:file read;

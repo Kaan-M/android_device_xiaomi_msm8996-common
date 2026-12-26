@@ -86,8 +86,9 @@ public class UpdaterActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r13");
+        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r14");
         buildUi();
+        OtaDownloadService.cleanupInstalledPackage(this);
         refreshLocalState();
         UpdateCheckJobService.schedule(this);
         if (!OtaDownloadService.isActive()) {
@@ -250,6 +251,7 @@ public class UpdaterActivity extends Activity {
         if (mBusy.get()) return;
         OTA_FILE.delete();
         OTA_TMP_FILE.delete();
+        OtaDownloadService.clearDownloadedTag(this);
         mStatusText.setText(R.string.status_idle);
         refreshLocalState();
     }

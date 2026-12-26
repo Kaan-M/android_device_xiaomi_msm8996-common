@@ -29,7 +29,7 @@
     <string name="changelog_title">Sürüm notları</string>
     <string name="local_pkg_present">Cihazda kuruluma hazır indirilmiş paket var (%1$d MB).</string>
     <string name="notif_channel_name">Sistem güncellemeleri</string>
-    <string name="notif_channel_desc">Yeni GrapheneOS 17 sürümü yayınlandığında bildirim gönderir</string>
+    <string name="notif_channel_desc">Yeni sistem güncellemesi yayınlandığında bildirim gönderir</string>
     <string name="notif_update_title">Yeni sistem güncellemesi hazır</string>
     <string name="notif_update_text">%1$s indirmeye ve kuruluma hazır.</string>
     <string name="notif_progress_channel_name">OTA indirme ilerlemesi</string>
