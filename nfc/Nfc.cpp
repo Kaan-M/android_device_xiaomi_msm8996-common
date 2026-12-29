@@ -7,10 +7,8 @@
 #include <android-base/strings.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <poll.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/eventfd.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
@@ -27,10 +25,16 @@ constexpr const char* kVendorNxpConf = "/vendor/etc/libnfc-nxp.conf";
 
 #define PN544_MAGIC 0xE9
 #define PN544_SET_PWR _IOW(PN544_MAGIC, 0x01, unsigned int)
+constexpr unsigned int kPwrOff = 0;
+constexpr unsigned int kPwrOn = 1;
+constexpr unsigned int kPwrCancelRead = 3;
 
-bool readExact(int fd, uint8_t* buf, size_t len) {
+bool readExact(int fd, uint8_t* buf, size_t len, const std::atomic<bool>& running) {
     size_t offset = 0;
     while (offset < len) {
+        if (!running.load()) {
+            return false;
+        }
         ssize_t n = TEMP_FAILURE_RETRY(read(fd, buf + offset, len - offset));
         if (n <= 0) {
             return false;
@@ -118,59 +122,63 @@ bool Nfc::setPower(unsigned int level) {
 
 void Nfc::stopReaderLocked() {
     mRunning = false;
-    if (mWakeFd >= 0) {
-        uint64_t one = 1;
-        TEMP_FAILURE_RETRY(::write(mWakeFd, &one, sizeof(one)));
-    }
     if (mReaderThread.joinable()) {
+        // /dev/pn548 does not implement fops.poll; readerLoop() blocks inside pn548_dev_read().
+        // Wake it via kernel PN548_SET_PWR(3) cancel_read ioctl, retrying briefly in case the
+        // first ioctl raced before pn548_dev_read() entered wait_event_interruptible().
+        std::unique_lock<std::mutex> rlock(mReaderExitMutex);
+        for (int attempt = 0; attempt < 200 && !mReaderExited; ++attempt) {
+            rlock.unlock();
+            if (mDevFd >= 0) {
+                ioctl(mDevFd, PN544_SET_PWR, kPwrCancelRead);
+            }
+            rlock.lock();
+            if (mReaderExitCv.wait_for(rlock, std::chrono::milliseconds(10),
+                                       [this] { return mReaderExited; })) {
+                break;
+            }
+        }
+        rlock.unlock();
         mReaderThread.join();
     }
-    if (mWakeFd >= 0) {
-        ::close(mWakeFd);
-        mWakeFd = -1;
-    }
     if (mDevFd >= 0) {
-        setPower(0);
+        setPower(kPwrOff);
         ::close(mDevFd);
         mDevFd = -1;
     }
 }
 
 void Nfc::readerLoop() {
-    while (mRunning) {
-        struct pollfd pfds[2] = {
-                {.fd = mDevFd, .events = POLLIN, .revents = 0},
-                {.fd = mWakeFd, .events = POLLIN, .revents = 0},
-        };
-
-        int ret = TEMP_FAILURE_RETRY(poll(pfds, 2, 1000));
-        if (ret <= 0) {
-            continue;
-        }
-        if (pfds[1].revents & POLLIN) {
-            uint64_t val;
-            TEMP_FAILURE_RETRY(read(mWakeFd, &val, sizeof(val)));
-            if (!mRunning) break;
-        }
-        if (!(pfds[0].revents & POLLIN)) {
-            continue;
-        }
-
-        uint8_t hdr[3] = {0};
-        if (!readExact(mDevFd, hdr, sizeof(hdr))) {
-            if (mRunning) {
-                LOG(WARNING) << "Failed reading NCI header: " << strerror(errno);
+    struct ExitGuard {
+        Nfc* self;
+        ~ExitGuard() {
+            {
+                std::lock_guard<std::mutex> lock(self->mReaderExitMutex);
+                self->mReaderExited = true;
             }
+            self->mReaderExitCv.notify_all();
+        }
+    } exitGuard{this};
+
+    while (mRunning.load()) {
+        uint8_t hdr[3] = {0};
+        if (!readExact(mDevFd, hdr, sizeof(hdr), mRunning)) {
+            if (!mRunning.load()) {
+                break;
+            }
+            LOG(WARNING) << "Failed reading NCI header: " << strerror(errno);
+            usleep(10000);
             continue;
         }
 
         uint8_t payloadLen = hdr[2];
         std::vector<uint8_t> pkt(3 + payloadLen);
         memcpy(pkt.data(), hdr, 3);
-        if (payloadLen > 0 && !readExact(mDevFd, pkt.data() + 3, payloadLen)) {
-            if (mRunning) {
-                LOG(WARNING) << "Failed reading NCI payload (" << (int)payloadLen << "B)";
+        if (payloadLen > 0 && !readExact(mDevFd, pkt.data() + 3, payloadLen, mRunning)) {
+            if (!mRunning.load()) {
+                break;
             }
+            LOG(WARNING) << "Failed reading NCI payload (" << (int)payloadLen << "B)";
             continue;
         }
 
@@ -187,7 +195,7 @@ void Nfc::readerLoop() {
 
         std::shared_ptr<INfcClientCallback> cb;
         {
-            std::lock_guard<std::mutex> lock(mStateMutex);
+            std::lock_guard<std::mutex> lock(mCallbackMutex);
             cb = mCallback;
         }
         if (cb != nullptr) {
@@ -264,6 +272,10 @@ ndk::ScopedAStatus Nfc::open(const std::shared_ptr<INfcClientCallback>& clientCa
     std::shared_ptr<INfcClientCallback> cb;
     {
         std::lock_guard<std::mutex> lock(mStateMutex);
+        {
+            std::lock_guard<std::mutex> cblock(mCallbackMutex);
+            mCallback = nullptr;
+        }
         stopReaderLocked();
 
         mDevFd = ::open(kNfcDevNode, O_RDWR);
@@ -273,22 +285,20 @@ ndk::ScopedAStatus Nfc::open(const std::shared_ptr<INfcClientCallback>& clientCa
                     static_cast<int32_t>(NfcStatus::FAILED));
         }
 
-        mWakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
-        if (mWakeFd < 0) {
-            LOG(ERROR) << "eventfd failed: " << strerror(errno);
-            ::close(mDevFd);
-            mDevFd = -1;
-            return ndk::ScopedAStatus::fromServiceSpecificError(
-                    static_cast<int32_t>(NfcStatus::FAILED));
-        }
-
-        setPower(0);
+        setPower(kPwrOff);
         usleep(20000);
-        setPower(1);
+        setPower(kPwrOn);
         usleep(30000);
 
-        mCallback = clientCallback;
-        cb = mCallback;
+        {
+            std::lock_guard<std::mutex> cblock(mCallbackMutex);
+            mCallback = clientCallback;
+            cb = mCallback;
+        }
+        {
+            std::lock_guard<std::mutex> rlock(mReaderExitMutex);
+            mReaderExited = false;
+        }
         mRunning = true;
         mReaderThread = std::thread(&Nfc::readerLoop, this);
     }
@@ -302,13 +312,16 @@ ndk::ScopedAStatus Nfc::close(NfcCloseType /*type*/) {
     std::shared_ptr<INfcClientCallback> cb;
     {
         std::lock_guard<std::mutex> lock(mStateMutex);
-        if (mCallback == nullptr) {
-            return ndk::ScopedAStatus::fromServiceSpecificError(
-                    static_cast<int32_t>(NfcStatus::FAILED));
+        {
+            std::lock_guard<std::mutex> cblock(mCallbackMutex);
+            if (mCallback == nullptr) {
+                return ndk::ScopedAStatus::fromServiceSpecificError(
+                        static_cast<int32_t>(NfcStatus::FAILED));
+            }
+            cb = mCallback;
+            mCallback = nullptr;
         }
-        cb = mCallback;
         stopReaderLocked();
-        mCallback = nullptr;
     }
 
     LOG(INFO) << "PN548 NFC HAL closed";
@@ -319,7 +332,7 @@ ndk::ScopedAStatus Nfc::close(NfcCloseType /*type*/) {
 ndk::ScopedAStatus Nfc::coreInitialized() {
     std::shared_ptr<INfcClientCallback> cb;
     {
-        std::lock_guard<std::mutex> lock(mStateMutex);
+        std::lock_guard<std::mutex> lock(mCallbackMutex);
         cb = mCallback;
     }
     if (cb == nullptr) {
@@ -375,15 +388,18 @@ ndk::ScopedAStatus Nfc::powerCycle() {
     std::shared_ptr<INfcClientCallback> cb;
     {
         std::lock_guard<std::mutex> lock(mStateMutex);
-        if (mCallback == nullptr || mDevFd < 0) {
+        {
+            std::lock_guard<std::mutex> cblock(mCallbackMutex);
+            cb = mCallback;
+        }
+        if (cb == nullptr || mDevFd < 0) {
             return ndk::ScopedAStatus::fromServiceSpecificError(
                     static_cast<int32_t>(NfcStatus::FAILED));
         }
-        setPower(0);
+        setPower(kPwrOff);
         usleep(20000);
-        setPower(1);
+        setPower(kPwrOn);
         usleep(30000);
-        cb = mCallback;
     }
     cb->sendEvent(NfcEvent::OPEN_CPLT, NfcStatus::OK);
     return ndk::ScopedAStatus::ok();
@@ -392,7 +408,7 @@ ndk::ScopedAStatus Nfc::powerCycle() {
 ndk::ScopedAStatus Nfc::preDiscover() {
     std::shared_ptr<INfcClientCallback> cb;
     {
-        std::lock_guard<std::mutex> lock(mStateMutex);
+        std::lock_guard<std::mutex> lock(mCallbackMutex);
         cb = mCallback;
     }
     if (cb == nullptr) {

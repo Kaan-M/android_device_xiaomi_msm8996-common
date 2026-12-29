@@ -41,13 +41,16 @@ class Nfc : public BnNfc {
     void applyVendorConfig();
 
     std::mutex mStateMutex;
+    std::mutex mCallbackMutex;
     std::mutex mWriteMutex;
     std::shared_ptr<INfcClientCallback> mCallback;
     int mDevFd{-1};
-    int mWakeFd{-1};
     std::atomic<bool> mRunning{false};
     std::atomic<bool> mVerbose{false};
     std::thread mReaderThread;
+    std::mutex mReaderExitMutex;
+    std::condition_variable mReaderExitCv;
+    bool mReaderExited{true};
 
     // Internal sync for vendor init commands sent during coreInitialized()
     std::mutex mInternalMutex;

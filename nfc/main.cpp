@@ -9,7 +9,8 @@
 using aidl::android::hardware::nfc::Nfc;
 
 int main() {
-    ABinderProcess_setThreadPoolMaxThreadCount(1);
+    ABinderProcess_setThreadPoolMaxThreadCount(4);
+    ABinderProcess_startThreadPool();
     std::shared_ptr<Nfc> nfc = ndk::SharedRefBase::make<Nfc>();
 
     const std::string instance = std::string() + Nfc::descriptor + "/default";
