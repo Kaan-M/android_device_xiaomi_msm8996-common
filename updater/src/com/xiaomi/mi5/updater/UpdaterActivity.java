@@ -17,6 +17,7 @@ import android.os.SystemProperties;
 import android.text.Html;
 import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.method.LinkMovementMethod;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -89,7 +90,7 @@ public class UpdaterActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r17");
+        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r18");
         buildUi();
         OtaDownloadService.cleanupInstalledPackage(this);
         refreshLocalState();
@@ -149,7 +150,7 @@ public class UpdaterActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(bgColor);
         scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
+        scroll.setClipToPadding(true);
         scroll.setOnApplyWindowInsetsListener((v, insets) -> {
             Insets sb = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -239,6 +240,8 @@ public class UpdaterActivity extends Activity {
         mChangelogText = new TextView(this);
         mChangelogText.setTextSize(14f);
         mChangelogText.setTextColor(bodyText);
+        mChangelogText.setLinkTextColor(dark ? 0xFF8AB4F8 : 0xFF1A73E8);
+        mChangelogText.setMovementMethod(LinkMovementMethod.getInstance());
         mChangelogText.setLineSpacing(0f, 1.3f);
         mChangelogCard.addView(mChangelogText);
 
@@ -549,6 +552,7 @@ public class UpdaterActivity extends Activity {
         StringBuilder html = new StringBuilder();
         String[] lines = md.replace("\r\n", "\n").split("\n");
         boolean skipChecksumSection = false;
+        boolean inCodeBlock = false;
         for (String rawLine : lines) {
             String trimmed = rawLine.trim();
             if (trimmed.matches("^#{1,6}\\s+.*SHA-256.*$")) {
@@ -561,6 +565,21 @@ public class UpdaterActivity extends Activity {
                 } else {
                     continue;
                 }
+            }
+            if (trimmed.startsWith("```")) {
+                inCodeBlock = !inCodeBlock;
+                if (!inCodeBlock) {
+                    html.append("<br>");
+                }
+                continue;
+            }
+            if (inCodeBlock) {
+                String codeEsc = rawLine.replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;")
+                        .replace(" ", "&nbsp;");
+                html.append("&nbsp;&nbsp;<tt>").append(codeEsc).append("</tt><br>");
+                continue;
             }
             if (trimmed.isEmpty()) {
                 html.append("<br>");
@@ -601,7 +620,10 @@ public class UpdaterActivity extends Activity {
         String escaped = s.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;");
+        escaped = escaped.replaceAll("\\[([^\\]]+)\\]\\((https?://[^\\s)]+)\\)",
+                "<a href=\"$2\">$1</a>");
         escaped = escaped.replaceAll("\\*\\*(.+?)\\*\\*", "<b>$1</b>");
+        escaped = escaped.replaceAll("(?<!\\*)\\*([^*]+)\\*(?!\\*)", "<i>$1</i>");
         escaped = escaped.replaceAll("`([^`]+)`", "<tt>$1</tt>");
         return escaped;
     }
