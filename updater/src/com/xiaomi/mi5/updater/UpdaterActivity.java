@@ -3,6 +3,7 @@ package com.xiaomi.mi5.updater;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -88,7 +89,7 @@ public class UpdaterActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r16");
+        mCurrentTag = SystemProperties.get("ro.gemini.release_tag", "v17-CP2A.260605.016-r17");
         buildUi();
         OtaDownloadService.cleanupInstalledPackage(this);
         refreshLocalState();
@@ -111,15 +112,21 @@ public class UpdaterActivity extends Activity {
         super.onStop();
     }
 
-    private LinearLayout makeCard(float d, int gap) {
+    private boolean isDarkTheme() {
+        int nightMode = getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK;
+        return nightMode == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private LinearLayout makeCard(float d, int gap, boolean dark) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = Math.round(16 * d);
         card.setPadding(pad, pad, pad, pad);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(16 * d);
-        bg.setColor(0x14FFFFFF);
-        bg.setStroke(Math.max(1, Math.round(1 * d)), 0x28FFFFFF);
+        bg.setColor(dark ? 0xFF1F1F23 : 0xFFFFFFFF);
+        bg.setStroke(Math.max(1, Math.round(1 * d)), dark ? 0xFF3A3A42 : 0xFFD4DAE3);
         card.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -132,8 +139,15 @@ public class UpdaterActivity extends Activity {
         float d = getResources().getDisplayMetrics().density;
         int pad = Math.round(16 * d);
         int gap = Math.round(12 * d);
+        boolean dark = isDarkTheme();
+
+        int bgColor = dark ? 0xFF121215 : 0xFFF4F6F9;
+        int primaryText = dark ? 0xFFF5F5F7 : 0xFF14171C;
+        int secondaryText = dark ? 0xFFC8CCD4 : 0xFF454C59;
+        int bodyText = dark ? 0xFFE6E8EE : 0xFF20242C;
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(bgColor);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         scroll.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -152,22 +166,24 @@ public class UpdaterActivity extends Activity {
         TextView header = new TextView(this);
         header.setText(R.string.app_name);
         header.setTextSize(26f);
+        header.setTextColor(primaryText);
         header.setTypeface(null, Typeface.BOLD);
         header.setPadding(0, Math.round(8 * d), 0, Math.round(16 * d));
         root.addView(header);
 
-        LinearLayout statusCard = makeCard(d, gap);
+        LinearLayout statusCard = makeCard(d, gap, dark);
         root.addView(statusCard);
 
         mCurrentVersionText = new TextView(this);
         mCurrentVersionText.setTextSize(18f);
+        mCurrentVersionText.setTextColor(primaryText);
         mCurrentVersionText.setTypeface(null, Typeface.BOLD);
         mCurrentVersionText.setText(getString(R.string.current_version_label, mCurrentTag));
         statusCard.addView(mCurrentVersionText);
 
         mBuildInfoText = new TextView(this);
         mBuildInfoText.setTextSize(13f);
-        mBuildInfoText.setAlpha(0.75f);
+        mBuildInfoText.setTextColor(secondaryText);
         mBuildInfoText.setPadding(0, Math.round(4 * d), 0, gap);
         mBuildInfoText.setText(getString(
                 R.string.build_date_label, Build.DISPLAY, Build.DEVICE));
@@ -175,7 +191,8 @@ public class UpdaterActivity extends Activity {
 
         mStatusText = new TextView(this);
         mStatusText.setTextSize(15f);
-        mStatusText.setLineSpacing(0f, 1.2f);
+        mStatusText.setTextColor(bodyText);
+        mStatusText.setLineSpacing(0f, 1.25f);
         mStatusText.setPadding(0, Math.round(4 * d), 0, gap);
         mStatusText.setText(R.string.status_idle);
         statusCard.addView(mStatusText);
@@ -188,49 +205,69 @@ public class UpdaterActivity extends Activity {
         pbLp.bottomMargin = gap;
         statusCard.addView(mProgressBar, pbLp);
 
-        mCheckButton = makeButton(R.string.btn_check, v -> checkForUpdates());
+        mCheckButton = makeButton(R.string.btn_check, true, dark, v -> checkForUpdates());
         root.addView(mCheckButton);
 
-        mDownloadButton = makeButton(R.string.btn_download, v -> downloadUpdate());
+        mDownloadButton = makeButton(R.string.btn_download, true, dark, v -> downloadUpdate());
         mDownloadButton.setVisibility(View.GONE);
         root.addView(mDownloadButton);
 
-        mCancelButton = makeButton(R.string.btn_cancel, v -> OtaDownloadService.cancel());
+        mCancelButton = makeButton(R.string.btn_cancel, false, dark, v -> OtaDownloadService.cancel());
         mCancelButton.setVisibility(View.GONE);
         root.addView(mCancelButton);
 
-        mInstallButton = makeButton(R.string.btn_install, v -> confirmAndInstall());
+        mInstallButton = makeButton(R.string.btn_install, true, dark, v -> confirmAndInstall());
         mInstallButton.setVisibility(View.GONE);
         root.addView(mInstallButton);
 
-        mDeleteButton = makeButton(R.string.btn_delete_local, v -> deleteLocalPackage());
+        mDeleteButton = makeButton(R.string.btn_delete_local, false, dark, v -> deleteLocalPackage());
         mDeleteButton.setVisibility(View.GONE);
         root.addView(mDeleteButton);
 
-        mChangelogCard = makeCard(d, gap);
+        mChangelogCard = makeCard(d, gap, dark);
         mChangelogCard.setVisibility(View.GONE);
         root.addView(mChangelogCard);
 
         mChangelogHeader = new TextView(this);
         mChangelogHeader.setText(R.string.changelog_title);
         mChangelogHeader.setTextSize(16f);
+        mChangelogHeader.setTextColor(primaryText);
         mChangelogHeader.setTypeface(null, Typeface.BOLD);
         mChangelogHeader.setPadding(0, 0, 0, Math.round(8 * d));
         mChangelogCard.addView(mChangelogHeader);
 
         mChangelogText = new TextView(this);
         mChangelogText.setTextSize(14f);
-        mChangelogText.setLineSpacing(0f, 1.25f);
+        mChangelogText.setTextColor(bodyText);
+        mChangelogText.setLineSpacing(0f, 1.3f);
         mChangelogCard.addView(mChangelogText);
 
         setContentView(scroll);
     }
 
-    private Button makeButton(int textRes, View.OnClickListener listener) {
+    private Button makeButton(int textRes, boolean primary, boolean dark,
+            View.OnClickListener listener) {
         float d = getResources().getDisplayMetrics().density;
         Button b = new Button(this);
         b.setText(textRes);
+        b.setAllCaps(false);
+        b.setTextSize(15f);
+        b.setTypeface(null, Typeface.BOLD);
         b.setGravity(Gravity.CENTER);
+        int hPad = Math.round(16 * d);
+        int vPad = Math.round(12 * d);
+        b.setPadding(hPad, vPad, hPad, vPad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(12 * d);
+        if (primary) {
+            bg.setColor(dark ? 0xFF3B7DDD : 0xFF1A73E8);
+            b.setTextColor(0xFFFFFFFF);
+        } else {
+            bg.setColor(dark ? 0xFF2B2B32 : 0xFFE6EAF0);
+            bg.setStroke(Math.max(1, Math.round(1 * d)), dark ? 0xFF4B4B57 : 0xFFC5CDD8);
+            b.setTextColor(dark ? 0xFFF2F2F5 : 0xFF181C24);
+        }
+        b.setBackground(bg);
         b.setOnClickListener(listener);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -536,7 +573,18 @@ public class UpdaterActivity extends Activity {
             } else if (trimmed.startsWith("# ")) {
                 html.append("<b>").append(inlineMd(trimmed.substring(2))).append("</b><br>");
             } else if (trimmed.startsWith("> ")) {
-                html.append("<br><i>").append(inlineMd(trimmed.substring(2))).append("</i><br>");
+                String quote = trimmed.substring(2).trim();
+                if (quote.equals("[!IMPORTANT]")) {
+                    html.append("<br><b>Important:</b><br>");
+                } else if (quote.equals("[!WARNING]")) {
+                    html.append("<br><b>Warning:</b><br>");
+                } else if (quote.equals("[!NOTE]")) {
+                    html.append("<br><b>Note:</b><br>");
+                } else if (quote.equals("[!CAUTION]")) {
+                    html.append("<br><b>Caution:</b><br>");
+                } else {
+                    html.append("<i>").append(inlineMd(quote)).append("</i><br>");
+                }
             } else if (rawLine.startsWith("  - ") || rawLine.startsWith("  * ")) {
                 html.append("&nbsp;&nbsp;&nbsp;&nbsp;&#9702; ")
                         .append(inlineMd(rawLine.trim().substring(2))).append("<br>");
